@@ -1,6 +1,7 @@
 #include "wa_message.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <exception>
 
