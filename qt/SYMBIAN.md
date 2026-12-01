@@ -11,8 +11,18 @@ The Qt-free protocol core, `WhatsAppDirect`, the Qt WebSocket and the new
 `qt/symbian/` direct-only UI now pass host C++98 syntax checks. The Qt 4.7.4
 moc also generated C++98-compatible code for the new UI and direct objects.
 The complete experimental source manifest has additionally compiled and linked
-as one C++98 application against a host Qt 4.7.4 Core/Gui/Network build. That
-was a link check, not a GUI/device run, GCCE build or Symbian link.
+as one C++98 application against a host Qt 4.7.4 Core/Gui/Network build. A user
+also reported a successful debug compile and link with the Symbian^3 Qt 4.7.4
+SDK and GCCE 4.4.1, with an SDK enum-size linker warning. This does not validate
+device behavior, security, pairing or message delivery.
+
+The experimental interface uses Qt widgets in a graphics view and explicitly
+requests Symbian^3 partial-screen keyboard input after QApplication starts.
+Qt's input context can resize a scrollable graphics view around the native
+keyboard; the refreshed interface and keyboard behavior still need testing on
+the actual device, including portrait and landscape. Older Symbian releases
+and firmware/input methods without partial-screen support may behave differently.
+The client remains direct-only; no proxy or QML runtime is required.
 
 **Device TLS:** the user reports the device has system-level TLS patches.
 The Qt 4 socket now allows its backend to negotiate (`QSsl::AnyProtocol`)

@@ -6,6 +6,11 @@
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
+#ifdef Q_WS_S60
+    // Qt 4.7 enables full-screen editing by default. This must be set after
+    // QApplication is constructed; Symbian^3+ supplies the split keyboard.
+    QApplication::setAttribute(Qt::AA_S60DisablePartialScreenInputMode, false);
+#endif
     QApplication::setApplicationName("openknot-qt");
     QString credentialsPath;
     const QStringList args = QApplication::arguments();
