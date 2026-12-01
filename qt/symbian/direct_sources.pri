@@ -38,7 +38,7 @@ SOURCES += \
     $$PWD/../src/qt4compat/qt4compat.cpp \
     $$PWD/../src/qt4compat/websocket.cpp \
     $$PWD/../src/qt4compat/qrwidget.cpp \
-    $$PWD/../src/third_party/qrcodegen/qrcodegen.c \
+    $$PWD/qrcodegen_cpp.cpp \
     $$PWD/../src/direct/binary_node.cpp \
     $$PWD/../src/direct/inflate.cpp \
     $$PWD/../src/direct/sha256.cpp \

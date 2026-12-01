@@ -24,7 +24,7 @@ done
 "$work/noise_cert"
 "$CXX" -std=gnu++98 -Werror=c++11-extensions -Iqt/src/direct qt/tests/test_pairing_cpp98.cpp "$work/pairing.o" "$work/ed25519.o" "$work/sha256.o" "$work/x25519.o" "$work/proto_min.o" "$work/binary_node.o" "$work/inflate.o" -o "$work/pairing_test"
 "$work/pairing_test"
-"$CXX" -std=gnu++98 -Werror=c++11-extensions -Iqt/src/third_party/qrcodegen qt/tests/test_qr_cpp98.cpp -x c++ qt/src/third_party/qrcodegen/qrcodegen.c -o "$work/qr_test"
+"$CXX" -std=gnu++98 -Werror=c++11-extensions -Iqt/src/third_party/qrcodegen qt/tests/test_qr_cpp98.cpp qt/symbian/qrcodegen_cpp.cpp -o "$work/qr_test"
 "$work/qr_test" "$work/qr_matrix"
 if [[ -n ${QR_DECODER_DIR:-} ]]; then
     node qt/tests/verify_qr.mjs "$work/qr_matrix"

@@ -81,7 +81,9 @@ adapter logic only. The Symbian SDK must supply `random.h` / `random.lib`, and
 the provider and entropy failure paths must be validated on the actual device.
 The experimental target requests `random.lib` and `NetworkServices`; qmake
 output from a fake host SDK is checked, but the actual SDK import and runtime
-provider have not been validated.
+provider have not been validated. The Symbian source manifest compiles the
+unchanged QR generator through `symbian/qrcodegen_cpp.cpp` as C++98, avoiding
+the SDK's default C90 mode for `.c` files.
 
 ## Checks during the port
 

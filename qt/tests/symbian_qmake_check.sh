@@ -82,6 +82,8 @@ if generated != expected:
                      (sorted(map(str, expected - generated)), sorted(map(str, generated - expected))))
 if any('/legacy/' in str(x) or x.name == 'api_client.cpp' for x in generated):
     raise SystemExit('FAIL proxy source in direct-only build')
+if not (root / 'symbian/qrcodegen_cpp.cpp').resolve() in generated or any(x.name == 'qrcodegen.c' for x in generated):
+    raise SystemExit('FAIL QR generator must use the C++ wrapper, not a C90 compilation')
 for header in ('mainwindow', 'whatsapp_direct', 'websocket', 'qrwidget'):
     if not re.search(r'^SOURCE\s+moc_' + header + r'\.cpp\s*$', mmp, re.M | re.I):
         raise SystemExit('FAIL missing moc for ' + header)
