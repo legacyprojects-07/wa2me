@@ -10,7 +10,7 @@ namespace media {
 
 namespace {
 
-using wa::crypto::Bytes;
+// Use wa::media::Bytes from the enclosing namespace, not crypto::Bytes.
 using wa::crypto::sha256;
 
 std::string lower(const std::string &s) {

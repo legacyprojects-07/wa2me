@@ -8,8 +8,8 @@ namespace media {
 
 namespace {
 
-using wa::crypto::Bytes;
-
+// Use wa::media::Bytes from the enclosing namespace; importing crypto::Bytes
+// here makes lookup ambiguous with older GCCE compilers.
 std::string mappingFor(Type type) {
     switch (type) {
     case MediaImage: return "Image";

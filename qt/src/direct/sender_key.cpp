@@ -16,8 +16,8 @@ namespace signal {
 
 namespace {
 
-using crypto::Bytes;
-
+// Use wa::signal::Bytes from the enclosing namespace. Importing another
+// Bytes typedef here makes lookup ambiguous with older GCCE compilers.
 const uint8_t kVersion = 0x33;
 const uint32_t kMaxFutureMessages = 2000;
 const size_t kMaxSkippedKeys = 2000;
