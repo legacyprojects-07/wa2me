@@ -26,6 +26,21 @@ done
 "$work/pairing_test"
 "$CXX" -std=gnu++98 -Werror=c++11-extensions -Iqt/src/third_party/qrcodegen qt/tests/test_qr_cpp98.cpp qt/symbian/qrcodegen_cpp.cpp -o "$work/qr_test"
 "$work/qr_test" "$work/qr_matrix"
+# Simulate an older SDK stdint.h that supplies the types but omits the limits.
+mkdir -p "$work/no-stdint-limits"
+cat > "$work/no-stdint-limits/stdint.h" <<'EOF'
+#ifndef OPENKNOT_TEST_STDINT_H
+#define OPENKNOT_TEST_STDINT_H
+#include_next <stdint.h>
+#undef SIZE_MAX
+#undef INT16_MAX
+#endif
+EOF
+"$CXX" -std=gnu++98 -Werror=c++11-extensions -I"$work/no-stdint-limits" \
+    -Iqt/src/third_party/qrcodegen qt/tests/test_qr_cpp98.cpp \
+    qt/symbian/qrcodegen_cpp.cpp -o "$work/qr_no_limits"
+"$work/qr_no_limits" "$work/qr_no_limits_matrix"
+cmp "$work/qr_matrix" "$work/qr_no_limits_matrix"
 if [[ -n ${QR_DECODER_DIR:-} ]]; then
     node qt/tests/verify_qr.mjs "$work/qr_matrix"
 else
