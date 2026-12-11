@@ -48,6 +48,7 @@ public:
     Q_INVOKABLE void sendText(const QString &text);
     Q_INVOKABLE void sendMedia(const QString &path, const QString &caption);
     Q_INVOKABLE void downloadMedia(const QString &id, const QString &path);
+    Q_INVOKABLE QVariantList messagesForJid(const QString &jid) const;
 signals:
     void statusChanged();
     void currentChanged();

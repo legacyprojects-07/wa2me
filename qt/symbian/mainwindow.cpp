@@ -5,6 +5,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
+#include <QTextStream>
 #include <QVariantMap>
 #include <QtAlgorithms>
 
@@ -147,19 +148,21 @@ QVariantList DirectWindow::chats() const {
     return result;
 }
 QVariantList DirectWindow::messages() const {
-    QVariantList result; const QList<Message> list = messagesForJid(m_currentJid);
+    return messagesForJid(m_currentJid);
+}
+QVariantList DirectWindow::messagesForJid(const QString &jid) const {
+    QVariantList result; const QList<Message> list = m_messages.value(jid);
     for (int i = 0; i < list.size(); ++i) {
         const Message &m = list.at(i); QVariantMap row;
         row.insert("msgId", m.id); row.insert("sender", m.fromMe ? "You" : (m.senderName.isEmpty() ? m.senderJid : m.senderName));
+        row.insert("senderName", m.fromMe ? "You" : (m.senderName.isEmpty() ? m.senderJid : m.senderName));
         row.insert("body", m.text); row.insert("media", m.mediaType); row.insert("filename", m.fileName);
         row.insert("hasMedia", m.hasMedia); row.insert("state", m.status);
+        row.insert("fromMe", m.fromMe);
         row.insert("time", m.timestamp ? QDateTime::fromTime_t(uint(m.timestamp)).toString("dd MMM hh:mm") : QString());
         result.append(row);
     }
     return result;
-}
-QList<Message> DirectWindow::messagesForJid(const QString &jid) const {
-    return m_messages.value(jid);
 }
 bool DirectWindow::openChat(const QString &jid) {
     const QString trimmed = jid.trimmed();

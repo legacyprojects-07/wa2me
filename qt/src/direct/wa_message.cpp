@@ -153,7 +153,7 @@ bool parseKeyResponse(const BinaryNode &iq, std::vector<DeviceBundle> &out,
     }
     if (out.empty()) {
         char buf[32];
-        snprintf(buf, sizeof(buf), "%zu", users.size());
+        snprintf(buf, sizeof(buf), "%lu", (unsigned long)users.size());
         error = "key response contained no usable devices (iq type=" + iq.attrOr("type", "?") + ", list users=" + buf + ")";
         return false;
     }

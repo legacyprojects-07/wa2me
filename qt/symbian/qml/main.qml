@@ -1,6 +1,5 @@
 import QtQuick 1.1
 import com.nokia.symbian 1.1
-import QtQuick.Widgets 1.0 // Note: QtQuickWidgets is Qt5/6; for Qt4 Symbian we use native QML/QDeclarative or QWidget embedding. Since we must use Qt Quick 1/QML native controls (ListItem, etc.) and NOT QGraphicsView/QWidget embedding (rejected), we will use pure QML components with custom delegates for bubbles.
 
 // SymbiLink Direct - Main Navigation (Chat List)
 PageStackWindow {
@@ -10,12 +9,11 @@ PageStackWindow {
     property bool mediaMode: false
     property string downloadId: ""
     property variant drafts: ({})
-    property string logPath: QDir::homePath() + "/.openknot-qt/symbilinklog.txt"
     property string currentLog: ""
 
     // Helper to append to log file on device
     function logLine(msg) {
-        bridge.logLine("[direct] " + msg); // Emits signal to C++ which writes to symbilinklog.txt
+        bridge.writeLogToFile("[direct] " + msg); // C++ writes to symbilinklog.txt
         currentLog = currentLog + "[direct] " + msg + "\n";
     }
 
@@ -39,7 +37,7 @@ PageStackWindow {
                     spacing: 4
                     Button {
                         text: "More"
-                        onClicked: settingsPage.open() // Show stats/settings in separate screen
+                        onClicked: stack.push(settingsPage) // Show stats/settings in separate screen
                     }
                     Text {
                         width: parent.width - 100
@@ -89,6 +87,8 @@ PageStackWindow {
                             }
                         }
                         onClicked: {
+                            bridge.openChat(modelData.jid)
+                            app.inChat = true
                             stack.push(chatPage, { jid: modelData.jid, name: modelData.title })
                         }
                     }
@@ -120,7 +120,7 @@ PageStackWindow {
                         Button {
                             text: app.inChat ? "Send" : "Open"
                             onClicked: {
-                                if (app.inChat) bridge.sendText(stack.currentPage.jid, input.text)
+                                if (app.inChat) { bridge.sendText(input.text); input.text = "" }
                                 else {
                                     if (address.text.trim() !== "") {
                                         stack.push(chatPage, { jid: address.text.trim(), name: address.text.trim() })
@@ -172,7 +172,7 @@ PageStackWindow {
                         spacing: 4
                         Button {
                             text: "< Back"
-                            onClicked: stack.pop()
+                            onClicked: { app.inChat = false; stack.pop() }
                         }
                         Text {
                             width: parent.width - 100
@@ -226,7 +226,7 @@ PageStackWindow {
                                         width: parent.width
                                         text: "Save " + modelData.media + (modelData.filename ? ": " + modelData.filename : "")
                                         onClicked: {
-                                            bridge.downloadMedia(jid, modelData.msgId, QDir::homePath() + "/Downloads/" + modelData.filename)
+                                            bridge.downloadMedia(modelData.msgId, modelData.filename || ("media_" + modelData.msgId))
                                             logLine("requested download for " + modelData.msgId)
                                         }
                                     }
@@ -262,9 +262,7 @@ PageStackWindow {
                 spacing: 3
                 Text { text: "Stats & Connection"; color: "white"; font.bold: true; font.pixelSize: 19 }
                 // Stats (Hidden under More button)
-                Text { text: "Status: " + bridge.status; color: "white" }
-                Text { text: "Connected: " + bridge.isConnected(); color: "white" }
-                Text { text: "Registered: " + bridge.isRegistered(); color: "white" }
+                Text { text: "Status: " + bridge.status; color: "white"; wrapMode: Text.Wrap; width: parent.width }
                 
                 // Log Viewer (symbilinklog.txt)
                 Button {
@@ -272,7 +270,7 @@ PageStackWindow {
                     onClicked: {
                         // In a real device, this would read the file. 
                         // Here we simulate reading the file path.
-                        logLine("Opening symbilinklog.txt from " + logPath)
+                        logLine("Requested writing to symbilinklog.txt")
                         // We can't easily display a file in QML 1.1 without a custom C++ helper,
                         // but we can emit the logLine signal which the C++ side writes to the file.
                         // The user can read the file from the device's storage.
@@ -281,8 +279,7 @@ PageStackWindow {
                 Button {
                     text: "Connect / Link"
                     onClicked: {
-                        if (!bridge.isConnected()) bridge.connectDirect()
-                        else bridge.showQr()
+                        bridge.connectDirect()
                     }
                 }
                 Button {
