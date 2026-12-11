@@ -8,6 +8,7 @@
 #include <QStringList>
 #include <QFile>
 #include <QDir>
+#include <QMessageBox>
 #include "mainwindow.h"
 
 int main(int argc, char **argv) {
@@ -36,16 +37,25 @@ int main(int argc, char **argv) {
     QDeclarativeView view;
     PairingImageProvider *provider = new PairingImageProvider;
     DirectWindow controller(provider);
-    
-    // Connect logLine signal to write to symbilinklog.txt
-    QObject::connect(&controller, SIGNAL(logLine(QString)), &controller, SLOT(writeLogToFile(QString)));
-    
+
     view.engine()->addImageProvider(QLatin1String("pairing"), provider);
     view.rootContext()->setContextProperty("bridge", &controller);
     view.setResizeMode(QDeclarativeView::SizeRootObjectToView);
     view.setSource(QUrl("qrc:/qml/main.qml"));
     if (view.status() == QDeclarativeView::Error) {
-        foreach (const QDeclarativeError &error, view.errors()) qWarning() << error.toString();
+        // Never fail silently: log every QML error to symbilinklog.txt AND
+        // show it on screen so a bad QML document is visible on the device.
+        QString msg = "QML failed to load:\n";
+        foreach (const QDeclarativeError &error, view.errors()) {
+            qWarning() << error.toString();
+            msg += error.toString() + "\n";
+        }
+        QFile errLog(logPath);
+        if (errLog.open(QIODevice::Append | QIODevice::Text)) {
+            errLog.write(msg.toUtf8());
+            errLog.close();
+        }
+        QMessageBox::critical(0, "SymbiLink - QML Error", msg);
         return 1;
     }
     view.setWindowTitle("SymbiLink Direct");

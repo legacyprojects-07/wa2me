@@ -1,303 +1,279 @@
 import QtQuick 1.1
 import com.nokia.symbian 1.1
 
-// SymbiLink Direct - Main Navigation (Chat List)
+// SymbiLink Direct - Qt Quick 1 UI (Chat list / Chat / More).
+// Device-proven structure: PageStackWindow whose initialPage is a Page
+// (never a nested PageStack). Page has NO title property in QQC 1.1 -
+// titles are drawn as Text inside the page content. Navigation goes
+// through app.pageStack with Component factories.
 PageStackWindow {
     id: app
-    platformSoftwareInputPanelEnabled: true // Re-enable split-screen keyboard (S^3) as requested
+    platformSoftwareInputPanelEnabled: true // S^3 split-screen keyboard enabled as requested
     property bool inChat: false
-    property bool mediaMode: false
-    property string downloadId: ""
-    property variant drafts: ({})
     property string currentLog: ""
 
-    // Helper to append to log file on device
+    // Helper to append to symbilinklog.txt on device (C++ writes the file)
     function logLine(msg) {
-        bridge.writeLogToFile("[direct] " + msg); // C++ writes to symbilinklog.txt
-        currentLog = currentLog + "[direct] " + msg + "\n";
+        bridge.writeLogToFile("[direct] " + msg)
+        currentLog = currentLog + "[direct] " + msg + "\n"
     }
 
-    // Main Page Stack
-    initialPage: PageStack {
-        id: stack
+    // Open a chat: set the current jid in C++ first, then push the chat page
+    function openChat(jid, name) {
+        if (!bridge.openChat(jid)) return
+        inChat = true
+        app.pageStack.push(chatPageTemplate, { jid: jid, name: name })
+    }
+
+    // ------------------------------------------------------------------
+    // CHAT LIST SCREEN (initial page)
+    // ------------------------------------------------------------------
+    initialPage: Page {
+        id: chatListPage
         anchors.fill: parent
 
-        // --- CHAT LIST SCREEN ---
-        Page {
-            id: chatListPage
-            title: "SymbiLink Direct"
-            anchors.fill: parent
-            
-            Column {
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
-                spacing: 3
-                
-                // Header (Stats hidden, replaced by "More" button)
-                Row {
-                    spacing: 4
-                    Button {
-                        text: "More"
-                        onClicked: stack.push(settingsPage) // Show stats/settings in separate screen
-                    }
-                    Text {
-                        width: parent.width - 100
-                        text: "SymbiLink · Direct (experimental)"
-                        color: "white"
-                        font.bold: true
-                        font.pixelSize: 19
-                        horizontalAlignment: Text.AlignHCenter
-                    }
+        // QR pairing overlay (shown when linking a device)
+        Column {
+            visible: bridge.qrVisible
+            anchors.centerIn: parent
+            width: parent.width
+            spacing: 8
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                color: "white"
+                text: "Scan with WhatsApp Linked devices"
+            }
+            Image {
+                anchors.horizontalCenter: parent.horizontalCenter
+                sourceSize.width: Math.max(1, Math.min(chatListPage.width - 20, chatListPage.height - 140))
+                width: implicitWidth
+                height: implicitHeight
+                smooth: false
+                cache: false
+                source: bridge.qrVisible ? "image://pairing/" + bridge.qrRevision : ""
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "Close"
+                onClicked: bridge.hideQr()
+            }
+        }
+
+        // Header: "More" button (stats/settings live on a separate screen) + title
+        Column {
+            id: top
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
+            spacing: 3
+            Row {
+                spacing: 4
+                Button {
+                    text: "More"
+                    onClicked: app.pageStack.push(settingsPageTemplate)
                 }
-                
                 Text {
-                    width: parent.width
-                    text: bridge.status
+                    width: parent.width - 100
+                    text: "SymbiLink · Direct (experimental)"
                     color: "white"
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 3
-                    elide: Text.ElideRight
+                    font.bold: true
+                    font.pixelSize: 19
+                    horizontalAlignment: Text.AlignHCenter
                 }
-                
-                // Chat List (Native Symbian ListItem)
-                ListView {
-                    id: chatList
-                    visible: !bridge.qrVisible
-                    anchors { left: parent.left; right: parent.right; top: parent.top; bottom: composer.top; margins: 6 }
-                    model: bridge.chats
-                    clip: true
-                    delegate: ListItem {
-                        id: chatItem
-                        width: chatList.width
-                        subItemIndicator: true
-                        Column {
-                            anchors.fill: chatItem.paddingItem
-                            ListItemText {
-                                width: parent.width
-                                mode: chatItem.mode
-                                role: "Title"
-                                text: modelData.title // Name of the person
-                                elide: Text.ElideRight
-                            }
-                            ListItemText {
-                                width: parent.width
-                                mode: chatItem.mode
-                                role: "Subtitle"
-                                text: modelData.preview || modelData.jid // Preview text
-                                elide: Text.ElideRight
-                            }
-                        }
-                        onClicked: {
-                            bridge.openChat(modelData.jid)
-                            app.inChat = true
-                            stack.push(chatPage, { jid: modelData.jid, name: modelData.title })
-                        }
-                    }
-                }
-                ScrollDecorator { flickableItem: chatList; visible: chatList.visible }
-                
-                Text {
-                    visible: chatList.visible && chatList.count === 0
-                    anchors { left: chatList.left; right: chatList.right; top: parent.top; bottom: composer.top; margins: 8 }
-                    color: "white"
-                    wrapMode: Text.Wrap
-                    text: "No cached chats yet. Waiting for WhatsApp to send history or new messages."
-                }
-                
-                // Bottom Composer (Send Pill)
+            }
+            Text {
+                width: parent.width
+                text: bridge.status
+                color: "white"
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
+                elide: Text.ElideRight
+            }
+        }
+
+        // Native Symbian chat list
+        ListView {
+            id: chatList
+            visible: !bridge.qrVisible
+            anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: composer.top; margins: 6 }
+            model: bridge.chats
+            clip: true
+            delegate: ListItem {
+                id: chatItem
+                width: chatList.width
+                subItemIndicator: true
                 Column {
-                    id: composer
-                    visible: !bridge.qrVisible
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 6 }
-                    spacing: 3
-                    TextField {
-                        id: input
+                    anchors.fill: chatItem.paddingItem
+                    ListItemText {
                         width: parent.width
-                        placeholderText: "Write a message"
-                        visible: !app.inChat
+                        mode: chatItem.mode
+                        role: "Title"
+                        text: modelData.title
+                        elide: Text.ElideRight
                     }
-                    Row {
-                        spacing: 4
-                        Button {
-                            text: app.inChat ? "Send" : "Open"
-                            onClicked: {
-                                if (app.inChat) { bridge.sendText(input.text); input.text = "" }
-                                else {
-                                    if (address.text.trim() !== "") {
-                                        stack.push(chatPage, { jid: address.text.trim(), name: address.text.trim() })
-                                        input.text = drafts[address.text.trim()] || ""
-                                    }
-                                }
-                            }
-                        }
-                        Button {
-                            text: app.inChat ? "Media" : "Link"
-                            onClicked: {
-                                if (app.inChat) {
-                                    // Media mode logic
-                                } else {
-                                    bridge.showQr()
-                                }
-                            }
-                        }
-                        Button {
-                            text: app.inChat ? "Clear" : "Chats"
-                            onClicked: {
-                                if (app.inChat) { input.text = ""; }
-                                else { stack.pop() }
-                            }
-                        }
+                    ListItemText {
+                        width: parent.width
+                        mode: chatItem.mode
+                        role: "Subtitle"
+                        text: modelData.preview || modelData.jid
+                        elide: Text.ElideRight
                     }
                 }
+                onClicked: app.openChat(modelData.jid, modelData.title)
             }
         }
+        ScrollDecorator { flickableItem: chatList; visible: chatList.visible }
 
-        // --- CHAT SCREEN (Separate QML logic) ---
-        // We use a Page component for the chat window.
-        // Note: QtQuickWidgets is not available in Qt4 Symbian, so we use native QML List/Text/Button delegates.
-        // We simulate "bubbles" using Column/Row with background colors and rounded corners (if supported) or simple styling.
-        Component {
-            id: chatPageTemplate
-            Page {
-                id: chatPage
-                property string jid: ""
-                property string name: ""
-                anchors.fill: parent
-                
-                Column {
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
-                    spacing: 3
-                    
-                    // Top Bar: Back Button + Name
-                    Row {
-                        spacing: 4
-                        Button {
-                            text: "< Back"
-                            onClicked: { app.inChat = false; stack.pop() }
-                        }
-                        Text {
-                            width: parent.width - 100
-                            text: name || jid
-                            color: "white"
-                            font.bold: true
-                            font.pixelSize: 19
-                            horizontalAlignment: Text.AlignHCenter
-                        }
-                    }
-                    
-                    // Message List (Bubbles)
-                    ListView {
-                        id: messageList
-                        anchors { left: parent.left; right: parent.right; top: parent.top + 40; bottom: composer.top; margins: 6 }
-                        model: bridge.messagesForJid(jid) // We'll need to filter in C++ or QML
-                        clip: true
-                        delegate: Column {
-                            width: messageList.width
-                            spacing: 2
-                            // Bubble styling (simulated with background color/padding)
-                            // User (Me) vs Person (Other)
-                            Rectangle {
-                                width: parent.width
-                                color: modelData.fromMe ? "#4CAF50" : "#2196F3"
-                                radius: 8
-                                border.color: "white"
-                                border.width: 1
-                                padding: 8
-                                Column {
-                                    anchors.fill: parent
-                                    spacing: 2
-                                    // Name/Sender (Removed JID, only Name/Time)
-                                    Text {
-                                        width: parent.width
-                                        color: "white"
-                                        text: modelData.senderName + " • " + modelData.time
-                                        font.pixelSize: 12
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        width: parent.width
-                                        color: "white"
-                                        text: modelData.body
-                                        wrapMode: Text.Wrap
-                                        textFormat: Text.PlainText
-                                    }
-                                    // Media Save Button (Fixed: now calls downloadMedia)
-                                    Button {
-                                        visible: modelData.hasMedia
-                                        width: parent.width
-                                        text: "Save " + modelData.media + (modelData.filename ? ": " + modelData.filename : "")
-                                        onClicked: {
-                                            bridge.downloadMedia(modelData.msgId, modelData.filename || ("media_" + modelData.msgId))
-                                            logLine("requested download for " + modelData.msgId)
-                                        }
-                                    }
-                                }
-                            }
-                            onCountChanged: positionViewAtEnd()
-                        }
-                    }
-                    
-                    // Bottom Composer (No typing bar in chat window? Wait, "remove that typing bar from the chat window" - 
-                    // Usually typing bar is part of the chat window. If removed, how to send?
-                    // "make a different screen... only the date and time shown... remove the jids... remove that typing bar from the chat window"
-                    // Interpretation: The typing bar is removed FROM THE CHAT WINDOW VIEW (maybe moved to a separate 'compose' screen or just hidden?).
-                    // BUT "send failed" implies we still need to send.
-                    // Let's interpret "remove that typing bar from the chat window" as: 
-                    // The chat window ONLY shows bubbles and the back button/name.
-                    // Sending is done via a separate "Compose" screen or the typing bar is hidden and only appears on a 'New Message' button.
-                    // HOWEVER, the user said "make a different screen... only the date and time shown... remove the jids".
-                    // Let's stick to: Chat screen has NO typing bar. To send, we use a "New Message" button in the "More" menu or similar.
-                    // OR, the "typing bar" refers to the `TextField` inside the `Column` of the chat window.
-                    // Let's remove the `TextField` and `Button` row from the `chatPageTemplate` Column.
-                }
-            }
+        Text {
+            visible: chatList.visible && chatList.count === 0
+            anchors { left: chatList.left; right: chatList.right; top: chatList.top; bottom: chatList.bottom; margins: 8 }
+            color: "white"
+            wrapMode: Text.Wrap
+            text: "No cached chats yet. Waiting for WhatsApp to send history or new messages."
         }
 
-        // --- SETTINGS / MORE SCREEN ---
-        Page {
-            id: settingsPage
-            title: "More / Settings"
-            anchors.fill: parent
-            Column {
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
-                spacing: 3
-                Text { text: "Stats & Connection"; color: "white"; font.bold: true; font.pixelSize: 19 }
-                // Stats (Hidden under More button)
-                Text { text: "Status: " + bridge.status; color: "white"; wrapMode: Text.Wrap; width: parent.width }
-                
-                // Log Viewer (symbilinklog.txt)
-                Button {
-                    text: "View Device Log (symbilinklog.txt)"
-                    onClicked: {
-                        // In a real device, this would read the file. 
-                        // Here we simulate reading the file path.
-                        logLine("Requested writing to symbilinklog.txt")
-                        // We can't easily display a file in QML 1.1 without a custom C++ helper,
-                        // but we can emit the logLine signal which the C++ side writes to the file.
-                        // The user can read the file from the device's storage.
-                    }
-                }
-                Button {
-                    text: "Connect / Link"
-                    onClicked: {
-                        bridge.connectDirect()
-                    }
-                }
-                Button {
-                    text: "Close"
-                    onClicked: stack.pop()
+        // Bottom row: open a chat by JID (list screen only, no typing bar in chat)
+        Row {
+            id: composer
+            visible: !bridge.qrVisible
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 6 }
+            spacing: 4
+            TextField {
+                id: address
+                width: Math.max(120, parent.width - 160)
+                placeholderText: "Chat JID (e.g. number@s.whatsapp.net)"
+            }
+            Button {
+                text: "Open"
+                onClicked: {
+                    var jid = address.text.replace(/^\s+|\s+$/g, "")
+                    if (jid !== "") app.openChat(jid, jid)
                 }
             }
-        }
-
-        // --- INITIAL PAGE SETUP ---
-        Component.onCompleted: {
-            stack.push(chatListPage)
+            Button {
+                text: "Clear"
+                onClicked: address.text = ""
+            }
         }
     }
 
-    // Note: The "typing bar" is removed from the chat window (chatPageTemplate) as requested.
-    // Sending is now done via the "Open" button in the Chat List or a separate "New Message" action (not fully implemented here to keep scope focused on the requested UI change).
-    // Actually, the user said "remove that typing bar from the chat window". 
-    // The previous `main.qml` had `TextField { id: input ... }` inside the `Column { id: composer ... }` which was visible in BOTH chatList and chatPage.
-    // Now, `composer` is ONLY in `chatListPage`. The `chatPage` has NO composer.
+    // ------------------------------------------------------------------
+    // CHAT SCREEN: bubbles, name on top, back button, date/time only,
+    // no JIDs, no typing bar
+    // ------------------------------------------------------------------
+    Component {
+        id: chatPageTemplate
+        Page {
+            id: chatPage
+            property string jid: ""
+            property string name: ""
+            anchors.fill: parent
+
+            Row {
+                id: chatTop
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
+                spacing: 4
+                Button {
+                    text: "< Back"
+                    onClicked: { app.inChat = false; app.pageStack.pop() }
+                }
+                Text {
+                    width: parent.width - 110
+                    text: name !== "" ? name : jid
+                    color: "white"
+                    font.bold: true
+                    font.pixelSize: 19
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                }
+            }
+
+            ListView {
+                id: messageList
+                anchors { left: parent.left; right: parent.right; top: chatTop.bottom; bottom: parent.bottom; margins: 6 }
+                model: bridge.messages // current chat, refreshed via messagesChanged
+                clip: true
+                onCountChanged: positionViewAtEnd()
+                delegate: Column {
+                    width: messageList.width
+                    spacing: 2
+                    Rectangle {
+                        width: parent.width
+                        height: bubbleCol.height + 16
+                        radius: 8
+                        color: modelData.fromMe ? "#4CAF50" : "#2196F3"
+                        border.color: "white"
+                        border.width: 1
+                        Column {
+                            id: bubbleCol
+                            x: 8
+                            y: 8
+                            width: parent.width - 16
+                            height: childrenRect.height
+                            spacing: 2
+                            // Date/time only (no sender JIDs in bubbles)
+                            Text {
+                                width: parent.width
+                                color: "white"
+                                font.pixelSize: 12
+                                text: modelData.time
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                width: parent.width
+                                color: "white"
+                                text: modelData.body
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                            }
+                            // Save button downloads media (path logic lives in C++)
+                            Button {
+                                visible: modelData.hasMedia
+                                width: parent.width
+                                text: "Save " + modelData.media + (modelData.filename ? ": " + modelData.filename : "")
+                                onClicked: {
+                                    bridge.downloadMedia(modelData.msgId, modelData.filename || ("media_" + modelData.msgId))
+                                    app.logLine("requested download for " + modelData.msgId)
+                                }
+                            }
+                        }
+                    }
+                    Item { width: 1; height: 6 }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // MORE / SETTINGS SCREEN: stats + log access
+    // ------------------------------------------------------------------
+    Component {
+        id: settingsPageTemplate
+        Page {
+            anchors.fill: parent
+            Column {
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
+                spacing: 6
+                Text { text: "More / Settings"; color: "white"; font.bold: true; font.pixelSize: 19 }
+                Text { width: parent.width; text: "Status: " + bridge.status; color: "white"; wrapMode: Text.Wrap }
+                Text { text: "Chats: " + bridge.chats.length + "  ·  Messages here: " + bridge.messages.length; color: "white" }
+                Button { text: "Connect"; onClicked: bridge.connectDirect() }
+                Button {
+                    text: "Link (QR)"
+                    onClicked: { app.pageStack.pop(); bridge.showQr() }
+                }
+                Button {
+                    text: "Log marker -> symbilinklog.txt"
+                    onClicked: app.logLine("log marker from settings")
+                }
+                Text {
+                    width: parent.width
+                    text: app.currentLog
+                    color: "#aaaaaa"
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                }
+                Button { text: "Close"; onClicked: app.pageStack.pop() }
+            }
+        }
+    }
 }

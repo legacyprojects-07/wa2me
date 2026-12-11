@@ -196,10 +196,9 @@ void DirectWindow::downloadMedia(const QString &id, const QString &path) {
     m_direct->downloadMedia(m_currentJid, id, savePath);
 }
 void DirectWindow::writeLogToFile(const QString &line) {
-    // Symbilinklog.txt feature: writes to /home/user/.openknot-qt/symbilinklog.txt on device
-    const QString dataDir = QDesktopServices::storageLocation(QDesktopServices::DataLocation);
-    if (dataDir.isEmpty()) return;
-    QDir dir(dataDir);
+    // Symbilinklog.txt feature: same path as main.cpp (home/.openknot-qt/)
+    const QString dirPath = QDir::homePath() + "/.openknot-qt";
+    QDir dir(dirPath);
     if (!dir.exists()) dir.mkpath(".");
     const QString logPath = dir.filePath("symbilinklog.txt");
     QFile logFile(logPath);
