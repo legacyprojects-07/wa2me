@@ -1,28 +1,68 @@
-# Symbian direct client: work in progress
+# Symbian direct client: build succeeds, device verification pending
+
+**Milestone status (2026-11-24):** the experimental target **builds
+end-to-end with the real SDK** — `sbs -c arm.v5.udeb.gcce4_4_1` compiles
+with **0 errors** (one known enum-size linker warning), links
+`openknotdirect.exe` and signs `openknotdirect.sis` (debug-armv5). The
+Qt Quick UI is implemented and the silent launch failure is fixed. What
+has **not** happened: connecting a phone, deploying, or any live
+WhatsApp verification. See [`../HANDOVER.md`](../HANDOVER.md) for the
+full milestone list, challenges/lessons, bridge contract and next steps.
 
 The target is a **direct WhatsApp Web connection with no proxy** using Qt 4.7.4
 and the bundled GCCE 4.4.1 (`arm.v5.udeb.gcce4_4_1` or
-`arm.v5.urel.gcce4_4_1`). Compatibility with that compiler has **not yet been
-verified**. `qt/openknot.pro` stops by default; an explicit opt-in selects the
-experimental direct-only source set for a first SDK build attempt. No proxy is
+`arm.v5.urel.gcce4_4_1`). **Compiler compatibility is now verified by a
+successful debug build** (release build and device runtime are not yet
+verified). `qt/openknot.pro` stops by default; an explicit opt-in selects the
+experimental direct-only source set. No proxy is
 included. `qt/legacy/` remains historical reference, not the requested solution.
 
 The Qt-free protocol core and an earlier widget-based revision of this target
 were checked with host C++98 and Qt 4.7.4. The current Qt Quick source set has
 also compiled and linked against a host Qt 4.7.4 build; this is not a Symbian
-build or device test. A user reported a successful debug compile and link of
-an earlier revision with the Symbian^3 Qt 4.7.4 SDK and GCCE 4.4.1, with an SDK
+build or device test. The current source set additionally builds with the real
+Symbian^3 Qt 4.7.4 SDK and GCCE 4.4.1 as described above, with the known SDK
 enum-size linker warning. None of those results validates device behavior,
 security, pairing or message delivery.
 
 The experimental interface uses Qt Quick 1 (`QDeclarativeView`) and the native
 `com.nokia.symbian 1.1` QML components, not embedded widgets. The SDK must
 provide Qt Declarative, and the phone must have the corresponding Qt Quick
-Components for Symbian installed. If that QML import is missing, the interface
-will not load; the application reports QML errors to the debug output. Package
+Components for Symbian installed. If that QML import is missing, or any QML
+document fails to load, the interface will not load; the application now
+**appends every QML error to `symbilinklog.txt` and shows it in an on-screen
+dialog** before exiting (previously it exited silently). Package
 the required runtime separately if it is not already installed. The project
 embeds `symbian/qml/main.qml` through `symbian/qml.qrc`; rerun qmake after
 copying the changed files. The client remains direct-only, without a proxy.
+
+### QML rules learned the hard way (QQC 1.1 on device)
+
+The first UI revision built fine but the app exited instantly on launch.
+Root cause: **QQC 1.1 `Page` has no `title` property** — assigning it fails
+document creation, `QDeclarativeView::status` becomes `Error`, and
+`main.cpp` returned 1 without showing anything. All of the following are
+also wrong and were fixed in commit `54a67ca`:
+
+- `Page { title: ... }` → draw titles as `Text` inside the page content.
+- `initialPage: PageStack { ... }` → `initialPage` must be a `Page`;
+  a nested PageStack auto-pushes its own initialPage on completion.
+- `stack.push(someComponentScopedId, ...)` → ids inside `Component {}`
+  are invisible outside it; push the `Component` itself with a
+  properties map: `app.pageStack.push(factory, { jid: ..., name: ... })`.
+- `Rectangle { padding: 8 }` → no `padding` in Qt Quick 1; size content
+  explicitly (`x/y/width` + `childrenRect.height`).
+- `onCountChanged` on a delegate `Column` (no `count`) → belongs on the
+  `ListView`.
+- `.trim()` in QML → QtScript is ES3, there is no `trim()`; use
+  `replace(/^\s+|\s+$/g, "")` or trim in C++.
+
+Device-proven constructs (from the last revision that ran on the phone
+and the QQC sources): `TextField.placeholderText`,
+`ScrollDecorator.flickableItem`, `ListItem.subItemIndicator/paddingItem/mode`,
+`ListItemText.role` (`"Title"`/`"Subtitle"`), `Text.maximumLineCount`,
+forward id references in bindings, and `Component {}` factories declared
+as `PageStackWindow` children (BelleChat pattern).
 
 The app explicitly requests the Symbian^3 partial-screen keyboard after
 QApplication starts. Keyboard behavior and all new QML components require
@@ -148,7 +188,15 @@ is not a production recommendation. None of these tests run GCCE, link a Symbian
 validate a device.
 ## First experimental SDK build attempt
 
-The real GCCE 4.4.1 / Qt 4.7.4 SDK and a phone are needed. Verify that the
+**Result (2026-11-24): succeeded.** The steps below produced
+`epoc32\release\armv5\udeb\openknotdirect.exe` and a self-signed
+`openknotdirect.sis` with 0 compiler errors (one enum-size linker
+warning from `usrt3_1.lib`). Qt Creator deployment failed only with
+"No device is connected." The same commands work for rebuilds
+(equivalently `sbs -c arm.v5.udeb.gcce4_4_1` from the SDK prompt).
+
+The real GCCE 4.4.1 / Qt 4.7.4 SDK and a phone are still needed for
+deployment and runtime verification. Verify that the
 SDK has `random.h` declaring `TRandom::SecureRandomL`, its `random.lib` import,
 and working STLport/exception support. The existence of the header/library does
 not prove that the phone has a suitable CSPRNG provider. The client intentionally

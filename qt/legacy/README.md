@@ -1,6 +1,13 @@
 # GCCE 4.4.1 legacy client
 
-This directory is the **Symbian build** of OpenKnot for Qt SDK 1.2.1 /
+> **SUPERSEDED — historical reference only.** This is the old **proxy**
+> client (talks to the Node backend over REST). The requested solution is
+> the **direct** client in `../src/` + `../symbian/`, which now builds
+> with GCCE 4.4.1 (see [`../../HANDOVER.md`](../../HANDOVER.md) and
+> [`../SYMBIAN.md`](../SYMBIAN.md)). The Symbian qmake profile never
+> builds this directory. Keep it for reference; do not extend it.
+
+This directory is a historical **Symbian build** of OpenKnot for Qt SDK 1.2.1 /
 Symbian3Qt474. It targets the bundled `arm.v5.*.gcce4_4_1` toolchain and
 Qt 4.7.4, with no compiler or SDK installation beyond what the kit already
 contains.

@@ -10,9 +10,14 @@
 > trust-on-first-use, with no verification/reset UI; old credential files are
 > deliberately not migrated automatically. See qt/SYMBIAN.md for status.
 >
-> **Status:** The direct GCCE 4.4.1 Symbian port is incomplete. The Symbian
-> qmake build is blocked by default, with an opt-in experimental direct SDK
-> target; the legacy proxy is not the intended solution. Host vector tests are not a device build. See qt/SYMBIAN.md.
+> **Status (2026-11-24):** The direct GCCE 4.4.1 Symbian port **builds
+> end-to-end** with the real SDK (0 errors, 1 enum-size warning, SIS
+> self-signed) and the Qt Quick UI is implemented; the silent launch
+> failure is fixed. It has **not** been deployed or verified on a device
+> or live WhatsApp. The Symbian qmake build stays blocked by default
+> behind the `CONFIG += openknot_experimental_symbian` opt-in; the legacy
+> proxy is not the intended solution. Host vector tests are not a device
+> build. See qt/SYMBIAN.md and HANDOVER.md.
 
 # Porting OpenKnot (Baileys) to Qt — Direct WhatsApp Web Connection
 
@@ -24,8 +29,9 @@ This document explains what Baileys does, what the full Qt port re-implements,
 what is already done in `qt/src/`, and the honest remaining work for a 100%
 direct connection. It is **not** the GCCE 4.4.1 device build plan: the bundled
 Symbian kit cannot compile the full C++11 protocol core yet. The direct
-port to GCCE 4.4.1 is in progress; the Symbian qmake target requires an
-explicit experimental opt-in and has not been built with the SDK. See [`qt/SYMBIAN.md`](qt/SYMBIAN.md).
+port to GCCE 4.4.1 **now builds with the SDK** via the experimental opt-in
+target; on-device verification is pending. See [`qt/SYMBIAN.md`](qt/SYMBIAN.md)
+and [`HANDOVER.md`](HANDOVER.md).
 
 ---
 

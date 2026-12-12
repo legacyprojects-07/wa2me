@@ -1,11 +1,66 @@
 # OpenKnot Qt client
 
-**Symbian direct mode is in progress, not a working device build.**
-The `symbian{}` qmake profile deliberately stops by default instead of building
-the superseded `legacy/` proxy client; an explicit opt-in target is available
-for the first SDK build experiment. The intended target remains
-GCCE 4.4.1 / Qt 4.7.4 with direct transport and no proxy. See
-[`SYMBIAN.md`](SYMBIAN.md) for current status and test limitations.
+**Status (2026-11-24): the experimental Symbian direct target builds
+end-to-end with GCCE 4.4.1** — `sbs -c arm.v5.udeb.gcce4_4_1` links
+`openknotdirect.exe` with 0 errors (1 known enum-size warning) and signs
+`openknotdirect.sis`. Deployment and on-device behavior are **not yet
+verified** (no device was connected during development). The UI is
+Qt Quick 1 (`QDeclarativeView` + `com.nokia.symbian 1.1`), and the
+previously silent launch failure (invalid `title:` on QQC 1.1 `Page`)
+is fixed — QML load errors now appear in an on-screen dialog and in
+`symbilinklog.txt`. See [`SYMBIAN.md`](SYMBIAN.md) for full status and
+[`../HANDOVER.md`](../HANDOVER.md) for the complete milestone/challenge
+handover.
+
+The `symbian{}` qmake profile builds only with the explicit opt-in
+`CONFIG += openknot_experimental_symbian` (set before the `symbian { }`
+block — the user's local `Symbilink.pro` carries this line; preserve it)
+and never builds the superseded `legacy/` proxy client. The target
+remains GCCE 4.4.1 / Qt 4.7.4 with direct transport and no proxy.
+
+## Milestones (latest)
+
+- **GCCE 4.4.1 build is green:** 0 errors, `openknotdirect.exe` linked,
+  `openknotdirect.sis` self-signed (debug-armv5). Known harmless enum-size
+  linker warning from `usrt3_1.lib`.
+- **Qt Quick 1 UI complete:** chat list (native `ListItem`), separate chat
+  screen (bubbles, name + back on top, date/time only, no JIDs, no typing
+  bar), More/Settings screen (stats, log, Connect, QR), QR overlay,
+  Save button downloads media with C++ path resolution.
+- **Silent launch crash fixed:** QQC 1.1 `Page` has no `title` property;
+  the invalid assignment failed QML document creation and `main.cpp`
+  exited without any feedback (commit `54a67ca`). QML errors now go to
+  an on-screen dialog + `symbilinklog.txt`.
+- **Logging:** `~/.openknot-qt/symbilinklog.txt` written by startup,
+  `writeLogToFile` and the QML error handler (single unified path).
+- **Diagnostics** for `send failed: key response contained no real devices`
+  instrumented in `src/direct/wa_message.cpp` + `whatsapp_direct.cpp`.
+- **S^3 split-screen keyboard enabled** (`AA_S60DisablePartialScreenInputMode
+  = false` after app construction; `platformSoftwareInputPanelEnabled: true`).
+- **Host suites pass:** `direct_cpp98_check.sh`, `qt_direct_runtime_check.sh`
+  (Qt 4.7.4), production socket tests, optional Baileys/QR interop.
+- **Whole tree tracked** (`b12c04c`): previously most of `qt/` existed only
+  locally and a force-push once dropped it — `git status` is now clean.
+
+## Challenges faced (summary — full detail in [`../HANDOVER.md`](../HANDOVER.md))
+
+- GCCE 4.4.1/STLport: no `std::to_string`/`std::snprintf`/`%zu` →
+  plain `snprintf` + `%lu` + casts; `QString`/`std::string` signal
+  mismatches need `QString::fromStdString`.
+- Force-push destroyed untracked files (user: *"you removed all other
+  files"*); everything is tracked now — never force-push.
+- qmake `error()` guard blocked builds → removed (opt-in flag kept).
+- QML pitfalls fixed in `54a67ca`: `Page.title`, nested `PageStack` as
+  `initialPage`, `Component`-scoped ids in `stack.push`, `padding` on
+  Qt Quick 1 `Rectangle`, `onCountChanged` on a delegate `Column`,
+  undefined `address` id, and `String.trim()` (QtScript is ES3).
+- Reference sources: `qt/qt-components` is gone (404) — use
+  `9smart/QQC_1_1_for_Symbian1`, `yeatse/tbclient`,
+  `marknotgeorge/BelleChat`.
+- Still open: landscape startup crash (root cause unknown), misleading
+  `0% 0 chats 0 messages` before history sync, device CSPRNG/TLS
+  unverified, plaintext credentials/history cache, no live device or
+  WhatsApp testing yet.
 
 Offline credential, pairing-callback, pre-key acknowledgement and network
 lifecycle tests can run with a host Qt 4 installation using
