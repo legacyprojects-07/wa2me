@@ -1,0 +1,25 @@
+--- a/qt/openknot.pro
++++ b/qt/openknot.pro
+@@ -25,6 +25,6 @@ CONFIG  += warn_on
+ CONFIG  -= app_bundle
+ CONFIG  -= qtquick
+ 
+-symbian {
++# symbian {
++    # This is a build experiment, not a production-ready client. The exact SDK
++    # must provide TRandom::SecureRandomL and random.lib; no weak RNG fallback.
++    !contains(CONFIG, openknot_experimental_symbian) {
++        error("Direct Symbian client is not ready for GCCE 4.4.1; proxy build disabled. See qt/SYMBIAN.md.")
++    }
+     message("Experimental direct-only Symbian target: SDK, CSPRNG and device are unverified")
+     TARGET = openknotdirect
+     VERSION = 0.1.0
+@@ -73,7 +73,7 @@ symbian {
+     include(symbian/direct_sources.pri)
+ } else {
+     # Full client: C++11 sources, Qt 4.7 compatibility shims, and the direct
+-#    WhatsApp Web protocol core. Not used by the GCCE 4.4.1 Symbian build.
++#    WhatsApp Web protocol core. Not used by the GCCE 4.4.1 Symbian build.
+     # gnu++0x (not c++0x) keeps old libstdc++ <cwchar> declarations visible.
+     QMAKE_CXXFLAGS += -std=gnu++0x
+ 

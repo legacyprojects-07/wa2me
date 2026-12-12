@@ -1,0 +1,13 @@
+--- a/qt/src/direct/wa_message.cpp
++++ b/qt/src/direct/wa_message.cpp
+@@ -152,7 +152,11 @@ bool parseKeyResponse(const BinaryNode &iq, std::vector<DeviceBundle> &out,
+         }
+     }
+     if (out.empty()) {
+-        error = "key response contained no usable devices (iq type=" + iq.attrOr("type", "?") + ", list users=" + std::to_string(users.size()) + ")";
++        char buf[32];
++        std::snprintf(buf, sizeof(buf), "%zu", users.size());
++        error = "key response contained no usable devices (iq type=" + iq.attrOr("type", "?") + ", list users=" + buf + ")";
+         return false;
+     }
+     return true;
